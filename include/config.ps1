@@ -94,6 +94,12 @@ function Save-Configuration {
     )
 
     $path = GetConfigFile -Key $Key
+    
+    # Backup configurations
+    $backupPath = GetConfigFile -Key $("$Key-$((Get-Date).ToString('yyMMddHHmmss'))")
+    if(Test-Path $path){
+        Copy-Item -Path $path -Destination $backupPath -ErrorAction SilentlyContinue
+    }
 
     try {
         $Config | ConvertTo-Json -Depth 10 | Set-Content $path -ErrorAction Stop
