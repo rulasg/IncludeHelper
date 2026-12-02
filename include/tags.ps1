@@ -69,18 +69,52 @@ function Format-TagString {
     }
 }
 
+function Set-TagStringSeparator {
+    param (
+        [string]$String,
+        [AllowEmptyString()][string]$Separator,
+        [AllowEmptyString()][string]$PreviousSeparator = ' '
+    )
+
+    if ($String -match '\A(?:\[[^\]]+\])+\z') {
+        return $String
+    }
+
+    $escapedSeparator = [regex]::Escape($PreviousSeparator)
+    $String = [regex]::Replace($String, "(?s)\A(?<tags>(?:\[[^\]]+\])+)$escapedSeparator(?=.)", {
+        param($match)
+        $match.Groups['tags'].Value + $Separator
+    })
+    return [regex]::Replace($String, "(?s)(?<=.)$escapedSeparator(?<tags>(?:\[[^\]]+\])+)\z", {
+        param($match)
+        $Separator + $match.Groups['tags'].Value
+    })
+}
+
 function Add-TagToString {
+    <#
+    .SYNOPSIS
+        Adds or repositions a tag in a string.
+    .PARAMETER Separator
+        Literal string between the tag list and the text. Defaults to a single
+        space. Use an empty string for no separator. Also applies with -End.
+    #>
     [cmdletbinding()]
     param (
         [Parameter(ValueFromPipeline)][string]$String,
         [Parameter(Mandatory,Position=0)][string]$Tag,
         [Parameter(Position=1)][int]$Position = -1,
-        [Parameter(Position=2)][switch]$End
+        [Parameter(Position=2)][switch]$End,
+        [Parameter()][AllowEmptyString()][string]$Separator = ' '
     )
 
     process {
         $escapedTag = [regex]::Escape($Tag)
         $tagPattern = "\[$escapedTag\]"
+
+        if ($Separator -cne ' ') {
+            $String = Set-TagStringSeparator -String $String -PreviousSeparator $Separator -Separator ' '
+        }
 
         if ($End) {
             $stringWithoutTag = Remove-TagFromString -String $String -Tag $Tag
@@ -108,7 +142,7 @@ function Add-TagToString {
             $tailTags.Insert($insertPosition, "[$Tag]")
             $formattedTailTags = $tailTags -join ''
             if ($stringWithoutTag) {
-                return "$stringWithoutTag $formattedTailTags"
+                return Set-TagStringSeparator -String "$stringWithoutTag $formattedTailTags" -Separator $Separator
             }
             return $formattedTailTags
         }
@@ -128,7 +162,8 @@ function Add-TagToString {
                 } elseif ($tagHasTextAfterIt) {
                     $Position = 0
                 } else {
-                    return Format-TagString -String $String
+                    $result = Format-TagString -String $String
+                    return Set-TagStringSeparator -String $result -Separator $Separator
                 }
             }
 
@@ -163,22 +198,34 @@ function Add-TagToString {
         if ([string]::IsNullOrEmpty($remainingString)) {
             return $result
         }
-        return "$result $remainingString"
+        return Set-TagStringSeparator -String "$result $remainingString" -Separator $Separator
     }
 }
 
 function Remove-TagFromString {
+    <#
+    .SYNOPSIS
+        Removes a tag from a string.
+    .PARAMETER Separator
+        Literal string between leading or trailing tags and the text. Reuse the
+        separator passed to Add-TagToString. Removed when no tags remain.
+    #>
     [cmdletbinding()]
     param (
         [Parameter(ValueFromPipeline)][string]$String,
-        [Parameter(Mandatory,Position=0)][string]$Tag
+        [Parameter(Mandatory,Position=0)][string]$Tag,
+        [Parameter()][AllowEmptyString()][string]$Separator = ' '
     )
 
     process {
         $escapedTag = [regex]::Escape($Tag)
         $tagPattern = "\[$escapedTag\]"
-        $result = [regex]::Replace($String, "$tagPattern[ ]*", '')
-        return Format-TagString -String $result
+        if ($Separator -cne ' ') {
+            $String = Set-TagStringSeparator -String $String -PreviousSeparator $Separator -Separator ' '
+        }
+        $result = [regex]::Replace($String, "[ ]*$tagPattern\z|$tagPattern[ ]*", '')
+        $result = Format-TagString -String $result
+        return Set-TagStringSeparator -String $result -Separator $Separator
     }
 }
 
