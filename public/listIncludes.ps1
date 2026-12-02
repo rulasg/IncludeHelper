@@ -117,6 +117,7 @@ Open-IncludeFile -Name "TestInclude.txt" -FolderName "TestInclude"
 #>
 function Open-IncludeFile{
     [CmdletBinding()]
+    [Alias("oif")]
     param (
         [Parameter(Mandatory,ValueFromPipelineByPropertyName,Position=0)][string]$Name,
         [Parameter(Mandatory,ValueFromPipelineByPropertyName, Position = 1)][string]$FolderName
@@ -145,7 +146,7 @@ function Open-IncludeFile{
         }
     }
 
-} Export-ModuleMember -Function Open-IncludeFile
+} Export-ModuleMember -Function Open-IncludeFile -Alias "oif"
 
 function Compare-IncludeFile{
         [CmdletBinding()]
