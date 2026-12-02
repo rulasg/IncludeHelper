@@ -69,6 +69,115 @@ function Test_AddTagToString{
     }
 }
 
+function Test_AddTagToString_Separator {
+    Invoke-PrivateContext {
+        $string = "Your string here" | Add-TagToString "tag1" -Separator " - "
+        Assert-AreEqual -Expected "[tag1] - Your string here" -Presented $string
+
+        $string = $string | Add-TagToString "tag2" -Position 0 -Separator " - "
+        Assert-AreEqual -Expected "[tag2][tag1] - Your string here" -Presented $string
+
+        $string = $string | Add-TagToString "tag1" -Separator " - "
+        Assert-AreEqual -Expected "[tag2][tag1] - Your string here" -Presented $string
+
+        $string = "[tag1] Text" | Add-TagToString "tag1" -Separator '.$'
+        Assert-AreEqual -Expected '[tag1].$Text' -Presented $string
+
+        $string = $string | Add-TagToString "tag1" -Separator '.$'
+        Assert-AreEqual -Expected '[tag1].$Text' -Presented $string
+
+        $strings = @("First", "Second") | Add-TagToString "tag1" -Separator ": "
+        Assert-AreEqual -Expected "[tag1]: First" -Presented $strings[0]
+        Assert-AreEqual -Expected "[tag1]: Second" -Presented $strings[1]
+
+        $string = "Text" | Add-TagToString "tag1" -Separator "`n"
+        $string = $string | Add-TagToString "tag2" -End -Separator "`n"
+        Assert-AreEqual -Expected "[tag1]`nText`n[tag2]" -Presented $string
+    }
+}
+
+function Test_AddTagToString_SeparatorEnd {
+    Invoke-PrivateContext {
+        $string = "Your string here" | Add-TagToString "tag1" -End -Separator " - "
+        Assert-AreEqual -Expected "Your string here - [tag1]" -Presented $string
+
+        $string = $string | Add-TagToString "tag2" -End -Position 0 -Separator " - "
+        Assert-AreEqual -Expected "Your string here - [tag2][tag1]" -Presented $string
+
+        $string = $string | Add-TagToString "tag1" -End -Separator " - "
+        Assert-AreEqual -Expected "Your string here - [tag2][tag1]" -Presented $string
+
+        $string = "Text [tag1]" | Add-TagToString "tag1" -Separator '.$'
+        Assert-AreEqual -Expected 'Text.$[tag1]' -Presented $string
+
+        $string = $string | Add-TagToString "tag1" -End -Separator '.$'
+        Assert-AreEqual -Expected 'Text.$[tag1]' -Presented $string
+    }
+}
+
+function Test_AddTagToString_SeparatorEmptyText {
+    Invoke-PrivateContext {
+        foreach ($end in @($false, $true)) {
+            $string = "" | Add-TagToString "tag1" -End:$end -Separator " - "
+            Assert-AreEqual -Expected "[tag1]" -Presented $string
+
+            $string = $string | Add-TagToString "tag2" -End:$end -Separator " - "
+            Assert-AreEqual -Expected "[tag1][tag2]" -Presented $string
+
+            $string = "Text" | Add-TagToString "tag1" -End:$end -Separator ""
+            $expected = if ($end) { "Text[tag1]" } else { "[tag1]Text" }
+            Assert-AreEqual -Expected $expected -Presented $string
+        }
+    }
+}
+
+function Test_RemoveTagFromString_Separator {
+    Invoke-PrivateContext {
+        $string = "[tag1][tag2] - Text - [tag3][tag4]" | Remove-TagFromString "tag1" -Separator " - "
+        Assert-AreEqual -Expected "[tag2] - Text - [tag3][tag4]" -Presented $string
+
+        $string = $string | Remove-TagFromString "tag3" -Separator " - "
+        Assert-AreEqual -Expected "[tag2] - Text - [tag4]" -Presented $string
+
+        $string = $string | Remove-TagFromString "tag2" -Separator " - "
+        Assert-AreEqual -Expected "Text - [tag4]" -Presented $string
+
+        $string = $string | Remove-TagFromString "tag4" -Separator " - "
+        Assert-AreEqual -Expected "Text" -Presented $string
+
+        $string = '[tag1].$Text.$[tag2]' | Remove-TagFromString "missing" -Separator '.$'
+        Assert-AreEqual -Expected '[tag1].$Text.$[tag2]' -Presented $string
+
+        $string = $string | Remove-TagFromString "tag1" -Separator '.$'
+        Assert-AreEqual -Expected 'Text.$[tag2]' -Presented $string
+
+        $string = "[tag1]`nText`n[tag2]" | Remove-TagFromString "tag1" -Separator "`n"
+        Assert-AreEqual -Expected "Text`n[tag2]" -Presented $string
+
+        $string = $string | Remove-TagFromString "tag2" -Separator "`n"
+        Assert-AreEqual -Expected "Text" -Presented $string
+    }
+}
+
+function Test_RemoveTagFromString_SeparatorEmptyText {
+    Invoke-PrivateContext {
+        $string = "[tag1][tag2]Text[tag3]" | Remove-TagFromString "tag1" -Separator ""
+        Assert-AreEqual -Expected "[tag2]Text[tag3]" -Presented $string
+
+        $string = $string | Remove-TagFromString "tag2" -Separator ""
+        Assert-AreEqual -Expected "Text[tag3]" -Presented $string
+
+        $string = $string | Remove-TagFromString "tag3" -Separator ""
+        Assert-AreEqual -Expected "Text" -Presented $string
+
+        $string = "[tag1][tag2]" | Remove-TagFromString "tag1" -Separator " - "
+        Assert-AreEqual -Expected "[tag2]" -Presented $string
+
+        $string = $string | Remove-TagFromString "tag2" -Separator " - "
+        Assert-AreEqual -Expected "" -Presented $string
+    }
+}
+
 function Test_AddTagString_Already_Exists_KeepStringTheSame{
 
     Invoke-PrivateContext{
